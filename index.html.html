@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VESTRA — 株式シミュレーター</title>
+<style>
+:root{--bg:#0b1020;--panel:#141c30;--panel2:#1b2740;--line:#293653;--text:#eef3ff;--muted:#9aa9c5;--green:#35c98a;--red:#ff6878;--blue:#76a9ff;--gold:#f5c76b}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(135deg,#0a1020,#101a2d);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Noto Sans JP",sans-serif}
+header{position:sticky;top:0;z-index:5;background:#0c1425ed;backdrop-filter:blur(12px);border-bottom:1px solid var(--line);padding:14px max(16px,calc((100vw - 1180px)/2));display:flex;align-items:center;justify-content:space-between;gap:12px}
+.logo{font-weight:800;font-size:20px;letter-spacing:.3px}.logo span{color:var(--green)}.sub{color:var(--muted);font-size:12px}
+.wrap{max-width:1180px;margin:22px auto;padding:0 16px}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.card{background:linear-gradient(160deg,var(--panel),#111a2d);border:1px solid var(--line);border-radius:15px;padding:16px;min-width:0}.label{color:var(--muted);font-size:12px}.value{font-size:clamp(19px,3vw,27px);font-weight:750;margin-top:5px;overflow-wrap:anywhere}.positive{color:var(--green)}.negative{color:var(--red)}
+nav{display:flex;gap:8px;overflow:auto;margin:20px 0 14px;padding-bottom:3px}button,.tab{border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:10px;padding:10px 14px;cursor:pointer;font:inherit;white-space:nowrap}button:hover,.tab.active{border-color:var(--blue);background:#1b2b49}.primary{background:#2765d8;border-color:#3677ef}.danger{background:#49212d;border-color:#743343}.small{padding:6px 10px;font-size:12px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}.grid{display:grid;grid-template-columns:1.4fr .9fr;gap:14px}.section-title{font-size:17px;font-weight:750;margin:0 0 12px}.muted{color:var(--muted)}input,select{background:#0d1628;border:1px solid var(--line);border-radius:9px;padding:10px;color:var(--text);font:inherit;min-width:0}input{width:100%}.search{max-width:280px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:12px 9px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--muted);font-size:12px;font-weight:600}td.num{text-align:right;font-variant-numeric:tabular-nums}.table-wrap{overflow:auto}.ticker{font-weight:750}.market{font-size:11px;color:var(--muted);margin-left:5px}.tag{font-size:11px;padding:3px 7px;border-radius:20px;background:#263653;color:#bcd0f5}
+.hidden{display:none!important}
+.detail-dialog{width:min(680px,100%);max-height:92vh;overflow:auto}
+.tf-btn.active{border-color:var(--blue);background:#1b2b49}.stock-detail{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.detail-box{background:#0d1628;border-radius:10px;padding:12px}.detail-box strong{display:block;font-size:18px;margin-top:4px}
+.notice{padding:12px 14px;border:1px solid #66532c;background:#302819;color:#f6d99b;border-radius:11px;font-size:13px;margin-bottom:14px}
+canvas{width:100%;height:220px;display:block;background:#0d1628;border-radius:10px;margin-top:12px}
+.modal{position:fixed;inset:0;background:#0009;display:grid;place-items:center;padding:16px;z-index:10}.dialog{width:min(440px,100%);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px}.dialog h3{margin:0 0 14px}.field{margin:12px 0}.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}
+.empty{text-align:center;padding:28px;color:var(--muted)}.footer{color:var(--muted);font-size:12px;margin:20px 0 35px}
+@media(max-width:800px){.stats{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}.wrap{margin-top:14px}header{padding:12px 16px}}
+@media(max-width:430px){body{font-size:14px}.card{padding:12px}th,td{padding:10px 7px}.value{font-size:19px}}
+
+/* VESTRA readability update */
+.stats .card { min-height: 104px; }
+#pnlBreakdown { margin-top: 5px; line-height: 1.45; }
+#chart { height: 350px; margin-top: 14px; background:#0b1425; border:1px solid #293653; }
+.chart-caption { display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-top:8px; color:var(--muted); font-size:12px; }
+.qty-presets { display:flex; gap:7px; flex-wrap:wrap; margin-top:8px; }
+.qty-presets button { flex:1 0 52px; padding:8px 9px; font-weight:700; }
+.market-open { color:var(--green); font-weight:700; }
+.market-closed { color:var(--muted); }
+@media(max-width:700px){
+  .wrap{padding:0 10px}.grid{grid-template-columns:1fr!important}.stats{gap:8px}
+  #chart{height:360px} .stock-detail{grid-template-columns:1fr 1fr}
+  .table-wrap{border-radius:12px} th,td{padding:10px 8px}
+}
+@media(min-width:1000px){#chart{height:390px}}
+
+</style>
+</head>
+<body>
+<header><div><div class="logo">VESTRA</div><div class="sub">株式シミュレーションプラットフォーム</div></div><div class="row"><span class="tag" id="dataStatus">株価データ接続中</span><button class="small" onclick="resetGame()">ゲームリセット</button></div></header>
+<main class="wrap">
+<div class="notice"><b>VESTRA：</b>実際の市場データを使った学習用の仮想取引です。データを取得できない場合は前回値を維持し、架空の値動きは加えません。</div>
+<section class="stats">
+ <div class="card"><div class="label">総資産（円換算）</div><div class="value" id="total">¥1,000,000</div><div class="sub" id="totalSub">現金＋保有株</div></div>
+ <div class="card"><div class="label">現金残高</div><div class="value" id="cash">¥1,000,000</div></div>
+ <div class="card"><div class="label">評価損益</div><div class="value" id="pnl">¥0</div><div class="sub" id="pnlBreakdown">株価 +¥0 / 為替 +¥0</div></div>
+ <div class="card"><div class="label">保有銘柄数</div><div class="value" id="holdCount">0</div></div>
+</section>
+<nav>
+ <button class="tab active" data-tab="all">全銘柄</button><button class="tab" data-tab="holdings">保有銘柄</button><button class="tab" data-tab="history">取引履歴</button>
+</nav>
+<div class="grid" style="margin-top:15px;grid-template-columns:1fr;max-width:560px">
+ 
+ <aside class="card"><h2 class="section-title">ゲーム設定</h2><div class="field"><label>初期資金</label><div>¥1,000,000</div></div><div class="field"><label>為替レート</label><div id="fxRate">取得中…</div></div><div class="field"><label>日本市場</label><div id="jpMarketStatus">確認中…</div></div><div class="field"><label>米国市場</label><div id="usMarketStatus">確認中…</div></div><div class="field"><label>データ更新</label><div id="refreshStatus">約60秒ごとに確認</div></div><button onclick="updateMarketData(true)">今すぐ株価を更新</button><p class="sub">現在はYahoo Financeの遅延データ取得を維持しています。Webullのリアルタイム配信には、認証情報を安全に扱うサーバー側接続と利用権限が必要です。</p></aside>
+</div>
+<section id="all" class="view">
+ <div class="row between"><h2 class="section-title">マーケット — 全20銘柄</h2><input class="search" id="search" placeholder="企業名・コードで検索" oninput="renderStocks()"></div>
+ <div class="table-wrap card" style="padding:5px 14px"><table><thead><tr><th>銘柄</th><th>市場 / 分野</th><th class="num">株価</th><th class="num">前日比</th><th></th></tr></thead><tbody id="stocks"></tbody></table></div>
+</section>
+<section id="holdings" class="view hidden"><h2 class="section-title">保有銘柄</h2><div class="table-wrap card"><table><thead><tr><th>銘柄</th><th class="num">保有数</th><th class="num">評価額</th><th class="num">損益</th><th></th></tr></thead><tbody id="holdingRows"></tbody></table></div></section>
+<section id="history" class="view hidden"><h2 class="section-title">取引履歴</h2><div class="table-wrap card"><table><thead><tr><th>日時</th><th>銘柄</th><th>取引</th><th class="num">数量</th><th class="num">価格</th><th class="num">合計</th></tr></thead><tbody id="historyRows"></tbody></table></div></section>
+<div class="footer">VESTRAは学習用の仮想取引ゲームです。投資助言ではなく、実際の売買・資金移動は行いません。現在の株価取得はYahoo Financeの非公式チャート接続と公開CORS中継に依存するため、予告なく取得不能になる場合があります。公開サイトでのデータ再配信には利用条件の確認が必要です。</div>
+</main>
+<div class="modal hidden" id="detailModal"><div class="dialog detail-dialog"><section class="card" id="detail"><div class="row between"><h2 class="section-title" id="detailName">銘柄を選択</h2><span class="row"><span class="tag" id="detailTag">—</span><button class="small" onclick="closeDetail()">閉じる</button></span></div><div class="muted" id="detailDesc">一覧から銘柄を選ぶと詳細が表示されます。</div><div class="stock-detail"><div class="detail-box"><span class="label">現在値</span><strong id="detailPrice">—</strong></div><div class="detail-box"><span class="label">前日比</span><strong id="detailChange">—</strong></div></div><div class="row" style="margin-top:12px"><button class="small tf-btn" data-tf="1m">1分足</button><button class="small tf-btn active" data-tf="5m">5分足</button><button class="small tf-btn" data-tf="60m">1時間足</button><button class="small tf-btn" data-tf="1d">日足</button></div><canvas id="chart" width="900" height="390" aria-label="株価ローソク足チャート"></canvas><div class="chart-caption"><span>縦軸：株価 ／ 横軸：時間</span><span id="chartMeta">ローソク足・5分足</span></div><div class="row" style="margin-top:12px"><button class="primary" id="buyBtn" disabled>購入</button><button id="sellBtn" disabled>売却</button><span class="sub" id="quoteInfo">実データ取得待ち</span></div></section></div></div>
+<div class="modal hidden" id="tradeModal"><div class="dialog"><div class="row between"><h3 id="modalTitle">購入</h3><button class="small" onclick="closeModal()">閉じる</button></div><div id="modalStock" class="muted"></div><div class="field"><label>株数</label><input id="qty" type="number" min="1" step="1" value="1"><div class="qty-presets" id="qtyPresets"><button type="button" data-qty="1">1株</button><button type="button" data-qty="5">5株</button><button type="button" data-qty="10">10株</button><button type="button" data-qty="20">20株</button><button type="button" data-qty="50">50株</button><button type="button" data-qty="100">100株</button></div></div><div class="field"><label>約定予定額</label><strong id="estimate">—</strong></div><div class="row"><button class="primary" id="confirmTrade">確定</button><button onclick="closeModal()">キャンセル</button></div></div></div>
+<script>
+const initialStocks = [
+["キオクシア","285A","JP","半導体・メモリ",2200,"JPY"],
+["トヨタ自動車","7203","JP","自動車",2800,"JPY"],
+["JR東日本","9020","JP","鉄道・運輸",3000,"JPY"],
+["任天堂","7974","JP","ゲーム・エンタメ",9000,"JPY"],
+["ソニーグループ","6758","JP","エンタメ・電気",3400,"JPY"],
+["三菱重工業","7011","JP","重工業",2800,"JPY"],
+["ファナック","6954","JP","ロボット",4300,"JPY"],
+["ソフトバンクグループ","9984","JP","IT・投資",9500,"JPY"],
+["東京エレクトロン","8035","JP","半導体",22000,"JPY"],
+["三菱UFJ FG","8306","JP","金融",1800,"JPY"],
+["Apple","AAPL","US","IT・電子機器",225,"USD"],
+["Qualcomm","QCOM","US","半導体・通信",165,"USD"],
+["NVIDIA","NVDA","US","半導体・AI",140,"USD"],
+["Microsoft","MSFT","US","IT・AI",420,"USD"],
+["Amazon","AMZN","US","EC・クラウド",215,"USD"],
+["Tesla","TSLA","US","自動車・AI",340,"USD"],
+["Alphabet","GOOGL","US","IT・AI",175,"USD"],
+["AMD","AMD","US","半導体",145,"USD"],
+["Meta Platforms","META","US","SNS・AI",600,"USD"],
+["Disney","DIS","US","エンタメ",110,"USD"]
+];
+let fx=150; const fmt=(n,c="JPY")=>new Intl.NumberFormat("ja-JP",{style:"currency",currency:c,maximumFractionDigits:c==="JPY"?0:2}).format(n);
+function freshStocks(){return initialStocks.map(s=>({name:s[0],symbol:s[1],market:s[2],sector:s[3],price:s[4],currency:s[5],change:0,series:[],candles:[],isRealData:false}));}
+let savedState=null; try{savedState=JSON.parse(localStorage.getItem("marketsim_state")||"null");}catch(e){savedState=null;}
+let state;
+if(savedState && typeof savedState==="object"){
+ const stocks=freshStocks();
+ const savedBySymbol={}; (Array.isArray(savedState.stocks)?savedState.stocks:[]).forEach(s=>{if(s&&s.symbol)savedBySymbol[s.symbol]=s;});
+ stocks.forEach(s=>{const old=savedBySymbol[s.symbol]; if(old){ if(Number.isFinite(Number(old.price))&&Number(old.price)>0)s.price=Number(old.price); if(Number.isFinite(Number(old.change)))s.change=Number(old.change); if(Array.isArray(old.series))s.series=old.series; if(Array.isArray(old.candles))s.candles=old.candles; s.isRealData=!!old.isRealData; if(old.quoteTime)s.quoteTime=old.quoteTime; }});
+ state={cash:Number.isFinite(Number(savedState.cash))?Number(savedState.cash):1000000,holdings:(savedState.holdings&&typeof savedState.holdings==="object")?savedState.holdings:{},history:Array.isArray(savedState.history)?savedState.history:[],stocks};
+}else{
+ state={cash:1000000,holdings:{},history:[],stocks:freshStocks()};
+}
+state.stocks.forEach(s=>{if(!Array.isArray(s.series))s.series=[];if(!Array.isArray(s.candles))s.candles=[];if(typeof s.isRealData!=="boolean")s.isRealData=false;});
+let selected=state.stocks[0],tradeSide="buy";
+function yen(price,cur){return price*(cur==="USD"?fx:1)}
+function save(){localStorage.setItem("marketsim_state",JSON.stringify(state));renderAll()}
+function renderAll(){renderStats();renderStocks();renderHoldings();renderHistory();if(selected)showDetail(selected);document.getElementById("fxRate").textContent="1 USD = "+fmt(fx)+"（取得値）";}
+function holdingPnlBreakdown(symbol,h,s){
+ let qty=h.qty, totalPnl=0, fxPnl=0, pricePnl=0;
+ if(!s || !s.isRealData || qty<=0) return {total:null,price:0,fx:0};
+ const buys=(state.history||[]).filter(x=>x.symbol===symbol && (x.side==="購入"||x.side==="売却"));
+ // Replay lots in chronological order. Historical USD/JPY is inferred from the yen total recorded at each trade.
+ const lots=[];
+ for(const t of buys){
+  const q=Number(t.qty)||0, p=Number(t.price)||0; if(q<=0||p<=0) continue;
+  const tradeFx=t.currency==="USD" && p>0 ? (Number(t.total)/(p*q)) : 1;
+  if(t.side==="購入") lots.push({qty:q,price:p,fx:Number.isFinite(tradeFx)&&tradeFx>0?tradeFx:fx});
+  else {let left=q; while(left>0&&lots.length){const take=Math.min(left,lots[0].qty);lots[0].qty-=take;left-=take;if(lots[0].qty<=0)lots.shift();}}
+ }
+ const remaining=lots.reduce((n,l)=>n+l.qty,0);
+ if(remaining>0){
+  let avgPrice=0,avgFx=0; for(const l of lots){avgPrice+=l.price*l.qty;avgFx+=l.fx*l.qty;} avgPrice/=remaining; avgFx/=remaining;
+  if(s.currency==="USD"){
+   pricePnl=(s.price-avgPrice)*h.qty*avgFx;
+   fxPnl=s.price*h.qty*(fx-avgFx);
+  } else pricePnl=(s.price*h.qty)-h.cost;
+  totalPnl=pricePnl+fxPnl;
+  // Keep the displayed total consistent with the existing ledger's yen cost basis.
+  totalPnl=yen(s.price,s.currency)*h.qty-h.cost;
+  if(s.currency==="USD") pricePnl=totalPnl-fxPnl;
+ } else {totalPnl=yen(s.price,s.currency)*h.qty-h.cost;pricePnl=totalPnl;}
+ return {total:totalPnl,price:pricePnl,fx:fxPnl};
+}
+function renderStats(){let val=0,cost=0,count=0,pricePnl=0,fxPnl=0,hasLive=true;for(let [sym,h] of Object.entries(state.holdings)){let s=state.stocks.find(x=>x.symbol===sym);if(s){val+=(s.isRealData?yen(s.price,s.currency)*h.qty:h.cost);cost+=h.cost;count++;if(s.isRealData){const b=holdingPnlBreakdown(sym,h,s);pricePnl+=b.price;fxPnl+=b.fx;}else hasLive=false;}}let total=state.cash+val,pnl=val-cost;document.getElementById("total").textContent=fmt(total);document.getElementById("cash").textContent=fmt(state.cash);let p=document.getElementById("pnl");p.textContent=(pnl>=0?"+":"")+fmt(pnl);p.className="value "+(pnl>=0?"positive":"negative");const split=document.getElementById("pnlBreakdown");if(split)split.textContent=hasLive?`株価 ${pricePnl>=0?"+":""}${fmt(pricePnl)} / 為替 ${fxPnl>=0?"+":""}${fmt(fxPnl)}`:"株価・為替損益はデータ取得後に表示";document.getElementById("holdCount").textContent=count}
+function renderStocks(){let q=(document.getElementById("search")?.value||"").toLowerCase();document.getElementById("stocks").innerHTML=state.stocks.filter(s=>(s.name+s.symbol+s.sector).toLowerCase().includes(q)).map(s=>`<tr><td><span class="ticker">${s.name}</span><br><span class="sub">${s.symbol}</span></td><td><span class="tag">${s.market==="JP"?"日本":"米国"}</span> <span class="market">${s.sector}</span></td><td class="num">${s.isRealData?fmt(s.price,s.currency):"取得待ち"}</td><td class="num ${s.isRealData?(s.change>=0?"positive":"negative"):"muted"}">${s.isRealData?(s.change>=0?"+":"")+s.change.toFixed(2)+"%":"—"}</td><td><button class="small" onclick="selectStock('${s.symbol}')">詳細</button></td></tr>`).join("")}
+function renderHoldings(){let rows=Object.entries(state.holdings).filter(([sym,h])=>h.qty>0&&state.stocks.some(x=>x.symbol===sym)).map(([sym,h])=>{let s=state.stocks.find(x=>x.symbol===sym),v=s.isRealData?yen(s.price,s.currency)*h.qty:h.cost,p=s.isRealData?v-h.cost:null;return `<tr><td><b>${s.name}</b><br><span class="sub">${sym}</span></td><td class="num">${h.qty}</td><td class="num">${s.isRealData?fmt(v):"取得待ち"}</td><td class="num ${p===null?"muted":(p>=0?"positive":"negative")}">${p===null?"—":(p>=0?"+":"")+fmt(p)}</td><td><button class="small" onclick="selectStock('${sym}')">詳細</button></td></tr>`}).join("");document.getElementById("holdingRows").innerHTML=rows||'<tr><td colspan="5" class="empty">まだ株を保有していません。</td></tr>'}
+function renderHistory(){document.getElementById("historyRows").innerHTML=state.history.length?state.history.slice().reverse().map(h=>`<tr><td>${h.date}</td><td>${h.name}<br><span class="sub">${h.symbol}</span></td><td class="${h.side==="購入"?"positive":"negative"}">${h.side}</td><td class="num">${h.qty}</td><td class="num">${fmt(h.price,h.currency)}</td><td class="num">${fmt(h.total)}</td></tr>`).join(""):'<tr><td colspan="6" class="empty">取引履歴はありません。</td></tr>'}
+function selectStock(sym){selected=state.stocks.find(s=>s.symbol===sym);document.getElementById("detailModal").classList.remove("hidden");showDetail(selected);ensureTfCandles(selected);}
+function closeDetail(){document.getElementById("detailModal").classList.add("hidden")}
+function showDetail(s){if(!s)return;document.getElementById("detailName").textContent=s.name;document.getElementById("detailTag").textContent=(s.market==="JP"?"日本株":"米国株")+" · "+s.sector;document.getElementById("detailDesc").textContent=s.symbol+" · "+(s.currency==="USD"?"米ドル建て":"日本円建て")+(s.quoteTime?" · データ時刻 "+new Date(s.quoteTime*1000).toLocaleString("ja-JP"):" · データ時刻未取得");document.getElementById("detailPrice").textContent=s.isRealData?fmt(s.price,s.currency):"取得待ち";let c=document.getElementById("detailChange");c.textContent=s.isRealData?(s.change>=0?"+":"")+s.change.toFixed(2)+"%":"—";c.className=s.isRealData?(s.change>=0?"positive":"negative"):"muted";document.getElementById("buyBtn").disabled=!s.isRealData;document.getElementById("sellBtn").disabled=!s.isRealData||!(state.holdings[s.symbol]?.qty>0);drawChart(s)}
+function drawChart(s){
+ const canvas=document.getElementById("chart"),ctx=canvas.getContext("2d");
+ const isJP=s.market==="JP";
+ canvas.style.height=isJP?"430px":"390px";
+ const cssW=Math.max(320,canvas.clientWidth||700),cssH=Math.max(300,canvas.clientHeight||(isJP?430:390)),dpr=Math.max(1,window.devicePixelRatio||1);
+ canvas.width=Math.round(cssW*dpr);canvas.height=Math.round(cssH*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);
+ const w=cssW,h=cssH;ctx.clearRect(0,0,w,h);
+ let a=((chartTf==="5m"?s.candles:(s.tfCandles&&s.tfCandles[chartTf]))||[]).filter(v=>[v.time,v.o,v.h,v.l,v.c].every(x=>Number.isFinite(Number(x)))&&Number(v.o)>0&&Number(v.h)>0&&Number(v.l)>0&&Number(v.c)>0).sort((x,y)=>Number(x.time)-Number(y.time));
+ const count=chartTf==="5m"?(isJP?36:72):((TF_PARAMS[chartTf]||{}).count||60);
+ a=a.slice(-count);
+ const left=isJP?18:66,right=78,top=26,bottom=h-46,plotW=w-left-right,plotH=bottom-top;
+ ctx.fillStyle="#0b1425";ctx.fillRect(0,0,w,h);
+ if(!a.length){
+  ctx.fillStyle="#9aa9c5";ctx.font="14px sans-serif";ctx.textAlign="left";
+  ctx.fillText(chartTf!=="5m"&&s.isRealData?"チャートデータ取得中…":(s.isRealData?"有効なチャートデータがありません":"実データ取得待ち"),18,top+24);
+  ctx.fillText("株価",12,18);ctx.textAlign="right";ctx.fillText("時間",w-8,h-7);return;
+ }
+ // 時刻を連続したX座標へ変換。欠損区間は空白として残す。
+ const times=a.map(v=>Number(v.time));
+ const first=times[0],last=times[times.length-1];
+ const span=Math.max(300,last-first);
+ const x=t=>left+((Number(t)-first)/span)*plotW;
+ let lows=a.map(v=>Number(v.l)),highs=a.map(v=>Number(v.h));
+ const latest=Number(s.price);
+ if(Number.isFinite(latest)&&latest>0){lows.push(latest);highs.push(latest);}
+ let min=Math.min(...lows),max=Math.max(...highs);
+ if(max===min){const pad=Math.max(max*.005,isJP?1:.01);max+=pad;min-=pad;}
+ const pad=(max-min)*(isJP?0.07:0.12);min=Math.max(0,min-pad);max+=pad;
+ const y=v=>bottom-(v-min)/(max-min)*plotH;
+ const fmtAxis=v=>s.currency==="JPY"?Math.round(v).toLocaleString("ja-JP"):v.toFixed(2);
+ ctx.font=isJP?"12px system-ui,sans-serif":"11px system-ui,sans-serif";
+ ctx.textBaseline="middle";ctx.strokeStyle="#293653";ctx.lineWidth=1;
+ for(let i=0;i<=5;i++){
+  const val=max-(max-min)*i/5,yy=top+plotH*i/5;
+  ctx.beginPath();ctx.moveTo(left,yy);ctx.lineTo(w-right,yy);ctx.stroke();
+  ctx.fillStyle="#c3cee2";ctx.textAlign="left";ctx.fillText(fmtAxis(val),w-right+9,yy);
+ }
+ // 足の幅は時間間隔の半分を上限にし、隣の足と重なりにくくする。
+ const intervals=[];
+ for(let i=1;i<times.length;i++){const d=times[i]-times[i-1];if(d>0)intervals.push(d);}
+ const typical=intervals.length?intervals.slice().sort((a,b)=>a-b)[Math.floor(intervals.length/2)]:300;
+ const candleSpan=typical;
+ a.forEach(v=>{
+  const xx=x(v.time),up=Number(v.c)>=Number(v.o),color=up?"#35c98a":"#ff6878";
+  const pxPerSec=plotW/span;
+  const bw=Math.max(2,Math.min(isJP?22:12,candleSpan*pxPerSec*.68));
+  ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=isJP?2:1.6;
+  ctx.beginPath();ctx.moveTo(xx,y(Number(v.h)));ctx.lineTo(xx,y(Number(v.l)));ctx.stroke();
+  const y1=y(Math.max(Number(v.o),Number(v.c))),y2=y(Math.min(Number(v.o),Number(v.c)));
+  ctx.fillRect(xx-bw/2,y1,bw,Math.max(2,y2-y1));
+ });
+ // 現在値の黄色い水平線・ラベルは表示しない（現在値は上部の数値欄で確認）。
+ // 時刻ラベルは実際の時間位置に配置する。
+ ctx.fillStyle="#c3cee2";ctx.textAlign="center";ctx.textBaseline="top";ctx.font="12px system-ui,sans-serif";
+ const labelTimes=[first,first+(last-first)/2,last];
+ labelTimes.forEach(t=>{
+  const d=new Date(t*1000);
+  const tz=isJP?"Asia/Tokyo":"America/New_York";
+  const label=chartTf==="1d"?d.toLocaleDateString("ja-JP",{month:"numeric",day:"numeric",timeZone:tz}):d.toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit",timeZone:tz});
+  ctx.fillText(label,x(t),bottom+10);
+ });
+ ctx.textAlign="left";ctx.textBaseline="alphabetic";ctx.fillStyle="#9aa9c5";ctx.font="12px system-ui,sans-serif";
+ ctx.fillText(s.currency==="JPY"?"株価（円）":"株価（USD）",8,16);
+ ctx.textAlign="right";ctx.fillText("時間",w-8,h-7);
+ const meta=document.getElementById("chartMeta");
+ if(meta)meta.textContent=`${(TF_PARAMS[chartTf]||{}).label||"5分足"}・${a.length}本表示`;
+}
+function openTrade(side){if(!selected.isRealData)return alert("実際の株価を取得できていないため、取引できません。");tradeSide=side;document.getElementById("modalTitle").textContent=side==="buy"?"購入":"売却";document.getElementById("modalStock").textContent=selected.name+" · "+fmt(selected.price,selected.currency);document.getElementById("qty").value=1;document.getElementById("tradeModal").classList.remove("hidden");updateEstimate()}
+function updateEstimate(){let q=Math.max(1,Math.floor(Number(document.getElementById("qty").value)||1));document.getElementById("estimate").textContent=fmt(yen(selected.price,selected.currency)*q)}
+function closeModal(){document.getElementById("tradeModal").classList.add("hidden")}
+function confirmTrade(){if(!selected.isRealData)return alert("実際の株価を取得できていないため、取引できません。");let qty=Math.floor(Number(document.getElementById("qty").value));if(!Number.isFinite(qty)||qty<1)return alert("株数を1以上で入力してください。");let cost=yen(selected.price,selected.currency)*qty,h=state.holdings[selected.symbol]||{qty:0,cost:0};if(tradeSide==="buy"){if(cost>state.cash)return alert("現金残高が足りません。");state.cash-=cost;h.qty+=qty;h.cost+=cost;state.holdings[selected.symbol]=h}else{if(qty>h.qty)return alert("保有株数が足りません。");let avg=h.cost/h.qty;state.cash+=cost;h.qty-=qty;h.cost-=avg*qty;if(h.qty===0)delete state.holdings[selected.symbol];else state.holdings[selected.symbol]=h}state.history.push({date:new Date().toLocaleString("ja-JP"),name:selected.name,symbol:selected.symbol,side:tradeSide==="buy"?"購入":"売却",qty,price:selected.price,currency:selected.currency,total:cost});closeModal();save()}
+const YAHOO_BASE="https://query1.finance.yahoo.com/v8/finance/chart/";
+const YAHOO_PROXIES=[
+ u=>u,
+ u=>"https://proxy.cors.dev/"+u,
+ u=>"https://corsproxy.io/?url="+encodeURIComponent(u),
+ u=>"https://api.allorigins.win/raw?url="+encodeURIComponent(u)
+];
+let updating=false,lastSuccessfulUpdate=0;
+function yahooSymbol(s){return s.market==="JP"?s.symbol+".T":s.symbol;}
+async function fetchYahooChart(symbol,range="1d",interval="5m"){const target=YAHOO_BASE+encodeURIComponent(symbol)+"?range="+range+"&interval="+interval+"&includePrePost=true";let lastError=null;for(const wrap of YAHOO_PROXIES){try{const response=await fetch(wrap(target),{cache:"no-store"});if(!response.ok)throw new Error("HTTP "+response.status);const json=await response.json();if(json.chart?.error)throw new Error(json.chart.error.description||"Yahoo Finance error");const r=json.chart?.result?.[0];if(!r)throw new Error("株価データなし");return r;}catch(e){lastError=e;}}throw lastError||new Error("株価データなし");}
+let chartTf="5m";
+const TF_PARAMS={"1m":{range:"1d",interval:"1m",label:"1分足",count:60},"5m":{range:"1d",interval:"5m",label:"5分足",count:0},"60m":{range:"1mo",interval:"60m",label:"1時間足",count:60},"1d":{range:"6mo",interval:"1d",label:"日足",count:60}};
+async function ensureTfCandles(s){
+ if(!s||chartTf==="5m"||!s.isRealData)return;
+ s.tfCandles=s.tfCandles||{};
+ const tf=chartTf;
+ if(Array.isArray(s.tfCandles[tf])&&s.tfCandles[tf].length)return;
+ const params=TF_PARAMS[tf]; if(!params)return;
+ try{const data=await fetchYahooChart(yahooSymbol(s),params.range,params.interval);s.tfCandles[tf]=parseCandles(data);if(selected===s&&chartTf===tf)drawChart(s);}catch(e){}
+}
+function setTf(tf){chartTf=tf;document.querySelectorAll(".tf-btn").forEach(b=>b.classList.toggle("active",b.dataset.tf===tf));if(selected){drawChart(selected);ensureTfCandles(selected);}}
+function parseCandles(result){
+ const q=result.indicators?.quote?.[0]||{},ts=result.timestamp||[];
+ const candles=[];
+ for(let i=0;i<ts.length;i++){
+  const o=Number(q.open?.[i]),h=Number(q.high?.[i]),l=Number(q.low?.[i]),c=Number(q.close?.[i]);
+  const t=Number(ts[i]);
+  if(![o,h,l,c,t].every(Number.isFinite)||o<=0||h<=0||l<=0||c<=0)continue;
+  if(h<Math.max(o,c,l)||l>Math.min(o,c,h))continue;
+  candles.push({time:t,o,h,l,c,volume:Number(q.volume?.[i]||0)});
+ }
+ candles.sort((a,b)=>a.time-b.time);
+ return candles;
+}
+function applyYahooData(stock,result){
+ const meta=result.meta||{};
+ const prev=Number(meta.chartPreviousClose??meta.previousClose);
+ const candles=parseCandles(result);
+
+ // 毎回、今回取得したローソク足だけで置き換える。
+ // 過去の取得結果を混ぜると、現在より後の古い足が残る場合がある。
+ const clean=candles.slice(-96);
+ const last=clean[clean.length-1];
+ const nowSec=Math.floor(Date.now()/1000);
+ const lastIsRecent=!!last && nowSec-Number(last.time)<=10*60 && nowSec>=Number(last.time)-60;
+
+ // 時間外取引中はregularMarketPriceが通常取引の価格のままの場合がある。
+ // 直近の5分足が新しければ、その足の終値を現在値として採用する。
+ const regularPrice=Number(meta.regularMarketPrice);
+ const price=lastIsRecent?Number(last.c):regularPrice;
+ if(!Number.isFinite(price)||price<=0)throw new Error("有効な株価なし");
+ stock.price=price;
+ if(Number.isFinite(prev)&&prev>0)stock.change=(price-prev)/prev*100;
+
+ stock.candles=clean;
+ stock.series=clean.map(v=>v.c);
+ stock.isRealData=true;
+ const rmt=Number(meta.regularMarketTime); stock.quoteTime=lastIsRecent?Number(last.time):(Number.isFinite(rmt)&&rmt>0?rmt:nowSec);
+ stock.delayMinutes=Number(meta.exchangeDataDelayedBy||0);
+ stock.currency=meta.currency||stock.currency;
+}
+async function updateMarketData(manual=false){if(updating)return;updating=true;const status=document.getElementById("dataStatus");if(status)status.textContent="株価取得中…";let ok=0,failed=0;try{const queue=[...state.stocks];let index=0;async function worker(){while(index<queue.length){const stock=queue[index++];try{const data=await fetchYahooChart(yahooSymbol(stock));applyYahooData(stock,data);ok++;}catch(e){failed++;stock.lastError=String(e.message||e);}}}await Promise.all(Array.from({length:4},()=>worker()));try{const fxData=await fetchYahooChart("USDJPY=X");const rate=Number(fxData.meta?.regularMarketPrice);if(Number.isFinite(rate)&&rate>0)fx=rate;}catch(e){}lastSuccessfulUpdate=Date.now();save();if(status)status.textContent=ok?`データ取得 ${ok}/20銘柄`:"取得失敗・前回値";const refresh=document.getElementById("refreshStatus");if(refresh)refresh.textContent=`最終確認 ${new Date().toLocaleTimeString("ja-JP")} · 約60秒間隔`;const info=document.getElementById("quoteInfo");if(info)info.textContent=ok?`最終確認 ${new Date().toLocaleTimeString("ja-JP")}／取得成功 ${ok}銘柄・失敗 ${failed}銘柄`:`取得できませんでした（${failed}銘柄）。前回値を維持中`;if(manual)alert(ok+"銘柄の株価を取得しました。"+(failed?"\n"+failed+"銘柄は取得できず、前回値を維持しています。":""));}finally{updating=false;}}
+
+function marketClockStatus(){
+ const now=new Date();
+ const jp=new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Tokyo",weekday:"short",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(now);
+ const jpPart=Object.fromEntries(jp.map(p=>[p.type,p.value]));const jm=Number(jpPart.hour)*60+Number(jpPart.minute);const jwd=!['Sat','Sun'].includes(jpPart.weekday);const jpOpen=jwd&&((jm>=540&&jm<690)||(jm>=750&&jm<930));
+ const us=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",weekday:"short",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(now);
+ const usPart=Object.fromEntries(us.map(p=>[p.type,p.value]));const um=Number(usPart.hour)*60+Number(usPart.minute);const uwd=!['Sat','Sun'].includes(usPart.weekday);const usOpen=uwd&&um>=570&&um<960;
+ const jpEl=document.getElementById("jpMarketStatus"),usEl=document.getElementById("usMarketStatus");
+ if(jpEl){jpEl.textContent=jpOpen?"取引時間中（9:00–11:30 / 12:30–15:30）":"取引時間外（9:00–11:30 / 12:30–15:30）";jpEl.className=jpOpen?"market-open":"market-closed";}
+ if(usEl){usEl.textContent=usOpen?"取引時間中（米東部 9:30–16:00）":"取引時間外（米東部 9:30–16:00）";usEl.className=usOpen?"market-open":"market-closed";}
+}
+
+function resetGame(){if(confirm("資産・保有株・取引履歴をすべてリセットしますか？")){localStorage.removeItem("marketsim_state");location.reload()}}
+document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));b.classList.add("active");document.querySelectorAll(".view").forEach(v=>v.classList.add("hidden"));document.getElementById(b.dataset.tab).classList.remove("hidden")}));
+document.getElementById("buyBtn").onclick=()=>openTrade("buy");document.getElementById("sellBtn").onclick=()=>openTrade("sell");document.getElementById("qty").addEventListener("input",updateEstimate);document.getElementById("confirmTrade").onclick=confirmTrade;document.querySelectorAll("#qtyPresets [data-qty]").forEach(b=>b.addEventListener("click",()=>{document.getElementById("qty").value=b.dataset.qty;updateEstimate();}));window.addEventListener("resize",()=>{if(selected)drawChart(selected);});
+document.querySelectorAll(".tf-btn").forEach(b=>b.addEventListener("click",()=>setTf(b.dataset.tf)));
+document.getElementById("detailModal").addEventListener("click",e=>{if(e.target.id==="detailModal")closeDetail()});
+renderAll();
+marketClockStatus();setInterval(marketClockStatus,30000);
+updateMarketData();
+setInterval(()=>{if(document.visibilityState==="visible")updateMarketData();},60000);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&Date.now()-lastSuccessfulUpdate>55000)updateMarketData();});
+</script>
+</body></html>
